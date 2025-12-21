@@ -9,7 +9,7 @@ from src.maze_py import (
     AsciiRenderer,
     BinaryTreeGenerator,
     BreadthFirstSolver,
-    # DepthFirstSolver,
+    DepthFirstSolver,
     # DijkstraSolver,
     MazeSolution,
     MazeGrid,
@@ -26,8 +26,8 @@ GENERATORS = {
 }
 
 SOLVERS = {
-    "bfs": BreadthFirstSolver,
-    # "dfs": DepthFirstSolver,
+    # "bfs": BreadthFirstSolver,
+    "dfs": DepthFirstSolver,
     # "dijkstra": DijkstraSolver,
 }
 
@@ -62,7 +62,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--solver",
         choices=SOLVERS.keys(),
-        default="bfs",
+        default="dfs",
         help="Solver to drive the visualisation/stat summary ordering.",
     )
     parser.add_argument(
@@ -107,7 +107,7 @@ def main() -> None:
     else:
         print(f"\n{args.solver.upper()} solver could not reach the target.")
 
-    result = solver_solutions["bfs"]
+    result = solver_solutions["dfs"]
 
     stats = result.stats
     status = "Y" if result.found else "N"
