@@ -11,7 +11,7 @@ from .generators import (
 from .renderers.ascii import AsciiRenderer
 from .solvers import (
     BreadthFirstSolver,
-    # DepthFirstSolver,
+    DepthFirstSolver,
     # DijkstraSolver,
     MazeSolution,
     SolverStats,
@@ -24,7 +24,7 @@ __all__ = [
     "BinaryTreeGenerator",
     "RandomGrowthGenerator",
     "BreadthFirstSolver",
-    # "DepthFirstSolver",
+    "DepthFirstSolver",
     # "DijkstraSolver",
     "MazeSolution",
     "SolverStats",
