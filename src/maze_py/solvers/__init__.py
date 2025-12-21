@@ -1,14 +1,14 @@
 """Solver exports."""
 
 from .breadth_first import BreadthFirstSolver
-# from .depth_first import DepthFirstSolver
-from .dfs import DijkstraSolver
+from .dfs import DepthFirstSolver
+# from .dfssss import DijkstraSolver
 from .results import MazeSolution, SolverStats
 
 __all__ = [
     "BreadthFirstSolver",
-    # "DepthFirstSolver",
-    "DijkstraSolver",
+    "DepthFirstSolver",
+    # "DijkstraSolver",
     "MazeSolution",
     "SolverStats",
 ]
