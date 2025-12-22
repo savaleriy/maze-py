@@ -3,7 +3,7 @@
 Алгоритм поиска в глубину (Depth-First Search) для обхода лабиринта.
 """
 
-from __future__ import annotations  # Для отложенных аннотаций типов
+from __future__ import annotations
 
 from typing import Dict, List, Tuple
 
@@ -23,7 +23,7 @@ class DepthFirstSolver(MazeSolver):
     4. Подходит для генерации и обхода лабиринтов, особенно рекурсивных структур
     """
 
-    name = "dfs"  # Идентификатор алгоритма
+    name = "dfs"
 
     def _traverse(
         self,
@@ -43,28 +43,13 @@ class DepthFirstSolver(MazeSolver):
         Returns:
             Кортеж из (путь к цели, список всех исследованных клеток)
         """
-
-        # 1. ИНИЦИАЛИЗАЦИЯ
         target_cell = tree.grid.cell(*target)
-
-        # Используем обычный список как стек (LIFO): добавляем и извлекаем с конца
         stack: List[Cell] = [tree.root]
-
-        # Словарь родителей для восстановления пути
         parents: Dict[Cell, Cell | None] = {tree.root: None}
-
-        # Порядок исследования клеток
         explored: List[Cell] = []
-
-        # 2. ОСНОВНОЙ ЦИКЛ DFS
         while stack:
-            # Извлекаем последнюю добавленную клетку (LIFO)
             cell = stack.pop()
-
-            # Добавляем в список исследованных
             explored.append(cell)
-
-            # Запись анимации
             if recorder:
                 recorder.record(
                     "solve",
@@ -72,25 +57,17 @@ class DepthFirstSolver(MazeSolver):
                     cell=list(cell.coords),
                     parent=list(parents[cell].coords) if parents[cell] else None,
                 )
-
-            # 3. ПРОВЕРКА ЦЕЛИ
             if cell is target_cell:
-                break  # Путь найден — выходим
+                break
 
-            # 4. ИССЛЕДОВАНИЕ СОСЕДЕЙ
-            # Важно: добавляем соседей в обратном порядке, чтобы порядок обхода
-            # соответствовал ожидаемому (например, вверх, вправо, вниз, влево)
-            # Это не обязательно, но помогает в визуализации и предсказуемости
             neighbors = list(cell.links)
-            # Перебираем в обратном порядке, чтобы первый сосед оказался на вершине стека
             for neighbor in reversed(neighbors):
                 if neighbor in parents:
                     continue
 
                 parents[neighbor] = cell
-                stack.append(neighbor)  # Кладём на вершину стека
-
-        # 5. ВОССТАНОВЛЕНИЕ ПУТИ
+                stack.append(neighbor)
+                
         path = self._build_path(parents, target_cell)
 
         if path and recorder:
