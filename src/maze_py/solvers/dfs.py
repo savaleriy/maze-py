@@ -1,11 +1,14 @@
 from __future__ import annotations 
-from typing import List, Dict, Tuple
+
+from collections import deque 
+from typing import Deque, Dict, List, Tuple
+
 from ..animation import AnimationRecorder
 from ..grid import Cell, MazeTree
 from .base import MazeSolver
 
+
 class DepthFirstSolver(MazeSolver):
-    
     name = "dfs"
 
     def _traverse(
@@ -15,15 +18,18 @@ class DepthFirstSolver(MazeSolver):
         *,
         recorder: AnimationRecorder | None = None,
     ) -> Tuple[List[Cell], List[Cell]]:
+        
         target_cell = tree.grid.cell(*target)
-        stack: List[Cell] = [tree.root]
+        
+        queue: Deque[Cell] = deque([tree.root])
+        
         parents: Dict[Cell, Cell | None] = {tree.root: None}
+
         explored: List[Cell] = []
-        while stack:
-            cell = stack.pop()
-            
+
+        while queue:
+            cell = queue.pop()
             explored.append(cell)
-            
             if recorder:
                 recorder.record(
                     "solve",
@@ -36,15 +42,15 @@ class DepthFirstSolver(MazeSolver):
             for neighbor in cell.links:
                 if neighbor in parents:
                     continue
-                
-                parents[neighbor] = cell
-                stack.append(neighbor)
-        path = self._build_path(parents, target_cell)
 
+                parents[neighbor] = cell
+                queue.append(neighbor)
+        path = self._build_path(parents, target_cell)
         if path and recorder:
             recorder.record(
                 "solve",
                 "path",
                 cells=[list(step.coords) for step in path],
             )
+        
         return path, explored
