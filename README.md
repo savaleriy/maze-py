@@ -1,203 +1,213 @@
-# Maze-Py 
+# Maze-Py
 
-Вдохновлено проектом [emilco/pathfinder](https://github.com/emilco/pathfinder), адаптированным для лабораторных работ студентов.
+Генератор лабиринтов и фреймворк для алгоритмов поиска пути: сетка клеток, взвешенные проходы, генераторы, решатели и визуализация.
 
-## Цель проекта
+## Два этапа
 
-Научиться:
-- **Реализовывать** классические алгоритмы поиска пути
-- **Понимать** различия между алгоритмами
-- **Визуализировать** работу алгоритмов
-- **Сравнивать** эффективность разных подходов
+1. **Базовый лабиринт** - `--traps 0`. Реализуйте DFS и Дейкстру и сравните все три алгоритма на обычной карте (можно с петлями `--braid 0.25`).
+2. **Подземелье с ловушками** - `--traps 0.15 --trap-cost 5`. Та же карта, но часть клеток дорогая: BFS ищет минимум шагов, DFS - любой путь, Дейкстра - минимум урона.
+
+```bash
+# этап 1
+python main.py --traps 0 --braid 0.25 --solver all --seed 42
+
+# этап 2
+python main.py --traps 0.15 --trap-cost 5 --braid 0.25 --solver all --seed 42
+```
 
 ## Установка и запуск
 
-### 1. Установка
 ```bash
-# Клонируйте репозиторий
-git clone <репозиторий>
-cd maze_py
-
-# Создайте виртуальное окружение
-python -m venv .venv
-
-# Активируйте его
-# На Linux/Mac:
+# Linux / macOS / WSL
+python3 -m venv .venv
 source .venv/bin/activate
-# На Windows:
-# .venv\Scripts\activate
 
-# Установите зависимости
-pip install -e .
+# Windows PowerShell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+pip install -e .          # необязательно: зависимостей нет
+
+# BFS на взвешенном лабиринте
+python main.py --width 20 --height 10 --generator random-growth --solver bfs --seed 42
 ```
 
-### 2. Быстрый старт
-```bash
-# Запустите с алгоритмом BFS
-python main.py --width 20 --height 15 --solver bfs
+Без установки, из корня репозитория, тоже работает: `python main.py ...` (пакет лежит в `src/`). `uv` не обязателен.
 
-# Сгенерируйте лабиринт и экспортируйте для визуализации
-python main.py --width 40 --height 20 --seed 123 --export-json web/data/latest.json
-```
+## Веса рёбер
 
-## Что нужно реализовать
-
-Проект содержит базовую инфраструктуру, но **вам предстоит реализовать**:
-
-### 🔍 Алгоритмы поиска пути (ЗАДАНИЕ)
-
-1. **Depth-First Search (DFS)** - поиск в глубину
-   - Использует **стек** (LIFO)
-   - Не гарантирует кратчайший путь
-   - Прост в реализации
-
-2. **Dijkstra's Algorithm** - алгоритм Дейкстры
-   - Находит кратчайший путь во **взвешенном графе**
-   - Использует **приоритетную очередь**
-   - Учитывает веса рёбер
-
-### Архитектура проекта
-
-```
-maze_py/
-├── grid.py             # Ядро: Cell, MazeGrid, MazeTree
-├── generators/         # Алгоритмы генерации лабиринтов
-├── solvers/            #  ВАША РАБОЧАЯ ОБЛАСТЬ!
-│   ├── base.py         # Базовый класс MazeSolver
-│   ├── bfs.py          # Готовый пример BFS
-│   ├── dfs.py          # ЗДЕСЬ РЕАЛИЗУЙТЕ DFS!
-│   └── dijkstra.py     # ЗДЕСЬ РЕАЛИЗУЙТЕ ДЕЙКСТРУ!
-├── animation.py        # Запись анимации
-└── renderers/          # Визуализация
-```
-
-## Как добавить свой алгоритм
-
-### Шаг 1: Создайте класс-наследник
-
-Создайте новый файл в `maze_py/solvers/`, например `dfs.py`:
+Вес - стоимость прохода между двумя соседними клетками:
 
 ```python
-"""Реализация поиска в глубину (DFS)."""
-
-from __future__ import annotations
-from typing import List, Tuple
-
-from ..animation import AnimationRecorder
-from ..grid import Cell, MazeTree
-from .base import MazeSolver
-
-
-class DepthFirstSolver(MazeSolver):
-    """Вам нужно реализовать этот класс."""
-    
-    name = "dfs"  # Уникальное имя для CLI
-    
-    def _traverse(
-        self,
-        tree: MazeTree,
-        target: Tuple[int, int],
-        *,
-        recorder: AnimationRecorder | None = None,
-    ) -> Tuple[List[Cell], List[Cell]]:
-        """
-        Реализуйте DFS!
-        
-        Подсказки:
-        1. Используйте стек вместо очереди
-        2. Для стека в Python можно использовать list
-        3. stack.pop() удаляет последний элемент
-        4. stack.append() добавляет в конец
-        """
-        # TODO: Ваша реализация здесь
-        pass
+for neighbor, weight in cell.links.items():
+    ...  # weight: float, всегда > 0
 ```
 
-### Шаг 2: Зарегистрируйте алгоритм
-
-Добавьте в `maze_py/solvers/__init__.py`:
+`random-growth` выдаёт веса из `(0.5, 1.0, 2.0, 3.0)`; у `spanning-tree`, `binary-tree` и `sidewinder` все проходы весят `1.0`. Кроме веса прохода есть стоимость входа в клетку - `Cell.cost` (по умолчанию `1.0`). Стоимость хода:
 
 ```python
-"""Solver exports."""
-
-from .breadth_first import BreadthFirstSolver
-from .depth_first import DepthFirstSolver
-from .dijkstra import DijkstraSolver
-from .results import MazeSolution, SolverStats
-
-__all__ = [
-    "BreadthFirstSolver",
-    "DepthFirstSolver", # Ваше 
-    "DijkstraSolver", # Ваше
-    "MazeSolution",
-    "SolverStats",
-]
+cost = grid.move_cost(cell, neighbor)  # cell.links[neighbor] * neighbor.cost
 ```
 
-### Шаг 3: Тестируйте!
+BFS и DFS не используют веса и стоимость при поиске (BFS - минимум шагов, DFS - любой путь), но `path_cost` в отчёте считает реальную стоимость маршрута. Дейкстра должна использовать `move_cost`.
+
+Без петель лабиринт - дерево, и путь между клетками единственный: Дейкстра и BFS найдут один и тот же маршрут (различаются `cost`, `visited` и `time`). С `--braid` появляются циклы, и маршруты могут разойтись: BFS минимизирует шаги, Дейкстра - стоимость.
+
+## Петли (braiding)
+
+`--braid P` открывает у каждого тупика с вероятностью `P` дополнительный проход к случайному соседу без стены. Появляются циклы; новые проходы весят `1.0`.
 
 ```bash
-# Запустите ваш алгоритм
-python main.py --width 30 --height 20 --solver dfs
-
-# Сравните с BFS
-python main.py --width 30 --height 20 --solver bfs
+python main.py --generator random-growth --braid 0.25 --solver bfs --seed 42
+make bfs BRAID=0.25
 ```
 
-## Визуализация работы
+`P=0` - обычное дерево, `P=1` - убрать все тупики, где это возможно. С петлями маршруты BFS и Дейкстры могут отличаться: например, на `random-growth` 12x10 с `--braid 0.6` и `--seed 2` BFS может дать 20 шагов стоимостью 32, а Дейкстра - 22 шага стоимостью 25.
 
-### Веб-визуализатор
+## Ловушки и подземелье
 
-1. Экспортируйте данные:
+`--traps P` с вероятностью `P` делает клетку ловушкой: вход в неё стоит в `--trap-cost` раз дороже (по умолчанию 5). Старт и цель ловушками не бывают; ловушки проходимы, поэтому путь есть всегда, но Дейкстра старается их обойти.
+
 ```bash
-python main.py --width 40 --height 20 --export-json web/data/latest.json
+python main.py --width 12 --height 8 --generator random-growth \
+  --braid 0.5 --traps 0.2 --trap-cost 5 --solver all --show-paths --seed 2
 ```
 
-2. Запустите сервер:
+На такой карте три алгоритма дают три разных ответа:
+
+```text
+algorithm  found  steps   cost  visited    time
+BFS        Y       18  51.50       92    0.04ms
+DFS        Y       18  48.50       85    0.04ms
+DIJKSTRA   Y       20  37.00       91    0.11ms
+```
+
+BFS нашёл самый короткий по шагам путь, но он идёт через ловушки и стоит 51.5; Дейкстра прошла на 2 шага длиннее, зато стоила 37. DFS нашла свой путь - не самый короткий и не самый дешёвый. `--show-paths` печатает все три маршрута.
+
+`--solver all` запускает всё, что реализовано; заготовки DFS/Дейкстры показываются как "не реализован". `--export-json` работает только с одним солвером (у анимации один маршрут). В ASCII ловушки отмечены `!`, в просмотрщике - тёмные клетки с белой точкой.
+
+## Что реализовать: алгоритм Дейкстры
+
+Откройте `src/maze_py/solvers/dijkstra.py` и реализуйте `_traverse`. Всё остальное уже подключено: класс экспортируется, CLI знает `--solver dijkstra`, `make dij` запускает его, а `MazeSolver.solve` сам посчитает `path_cost` и заполнит статистику.
+
+Внутри `_traverse` доступно:
+
+- `tree.root` - старт, `tree.grid.cell(*target)` - цель;
+- `tree.grid.move_cost(cell, neighbor)` - стоимость хода с учётом ловушки;
+- `cell.links` - сосед -> вес прохода;
+- `self._build_path(parents, target)` - восстановление пути по словарю "клетка -> родитель";
+- `recorder.record("solve", "explore", cell=..., parent=..., distance=cost)` - шаг для визуализации: у Дейкстры `distance` - стоимость достижения клетки (у BFS - глубина в шагах).
+
+Подсказки:
+
+1. `heapq` - приоритетная очередь; храните `(cost, счётчик, cell)`, потому что `Cell` не сравнивается.
+2. `dist` - лучшая известная стоимость, `parents` - откуда пришли.
+3. При более дешёвом пути обновляйте `dist`, `parents` и кладите клетку в кучу; стоимость - `tree.grid.move_cost(cell, neighbor)`.
+4. Уже извлечённые клетки можно пропускать (устаревшие записи в куче).
+5. `explored` - клетки в порядке извлечения из очереди.
+
+Проверка:
+
 ```bash
+python main.py --width 20 --height 10 --generator random-growth \
+  --braid 0.4 --traps 0.2 --trap-cost 5 --solver dijkstra --seed 42
+make dij          # то же через Makefile
+```
+
+Пока алгоритм не реализован, команда печатает сообщение-заглушку и выходит.
+
+## DFS
+
+Заготовка уже лежит в `src/maze_py/solvers/depth_first.py`: реализуйте `_traverse` на стеке (LIFO), отметьте посещённые клетки и восстановите путь через `self._build_path(parents, target)`.
+
+```bash
+python main.py --width 20 --height 10 --generator random-growth \
+  --braid 0.4 --solver dfs --seed 42
+make dfs
+```
+
+DFS не гарантирует кратчайший путь и не учитывает ловушки - именно это и интересно сравнить с BFS и Дейкстрой на подземелье.
+
+## Параметры командной строки
+
+| Параметр | Назначение |
+| - | - |
+| `--width N`, `--height N` | размер лабиринта в клетках |
+| `--start X Y` | старт (по умолчанию `0 0`) |
+| `--target X Y` | цель (по умолчанию правый нижний угол) |
+| `--seed N` | зерно: лабиринт, веса, петли и ловушки воспроизводимы |
+| `--braid P` | доля тупиков, у которых открыть петлю (`0..1`; `0` - без петель) |
+| `--traps P` | доля клеток-ловушек (`0..1`; `0` - обычный лабиринт) |
+| `--trap-cost C` | во сколько раз дороже вход в ловушку (`C > 1`, по умолчанию 5) |
+| `--generator NAME` | `spanning-tree`, `binary-tree`, `random-growth`, `sidewinder` |
+| `--solver NAME` | `bfs`, `dfs`, `dijkstra`, `all` |
+| `--show-paths` | печатать полные маршруты (удобно с `--solver all`) |
+| `--export-json PATH` | сохранить анимацию для просмотрщика (один солвер) |
+
+## Makefile
+
+`uv` не нужен: Makefile берёт Python из `.venv` (`.venv/Scripts/python.exe` на Windows или `.venv/bin/python` на Linux/WSL), а если venv нет - системный `python` (Windows) или `python3` (Linux/WSL). Переопределить: `make run PYTHON=...`. GNU Make в Windows не входит в систему: `winget install -e --id ezwinports.make`.
+
+```bash
+make help                  # все цели и текущие значения переменных
+make build                 # синтаксис и импорты (compileall), без uv
+make run                   # 25x15, BFS, экспорт в web/data/latest.json
+make run SOLVER=dijkstra TRAPS=0.2
+make run SOLVER=all        # таблица, без экспорта JSON
+make bfs                   # то же, что make run SOLVER=bfs
+make dfs                   # DFS (заготовка)
+make dij                   # Дейкстра (заготовка)
+make compare               # все три алгоритма, таблица
+make traps                 # run с TRAPS=0.5: много ловушек
+make server                # просмотрщик на http://localhost:8000 (каталог web/)
+
+make bfs BRAID=0                 # дерево без петель
+make bfs BRAID=1                 # убрать тупики, где возможно
+make compare TRAPS=0.2 TRAP_COST=5    # подземелье с ловушками
+make traps SOLVER=dijkstra    # TRAPS=0.5 для контраста BFS и Дейкстры
+make server PORT=8001            # другой порт
+```
+
+По умолчанию `make run` строит небольшую карту 25x15: `random-growth`, `BRAID=0.25`, `TRAPS=0.15`, старт `(2,2)`, BFS. Петель и ловушек достаточно, чтобы BFS шёл заметно длиннее и нагляднее, чем по пустому дереву; для ещё более контрастного примера - `make traps` (`TRAPS=0.5`).
+
+Переменные: `WIDTH`, `HEIGHT`, `START_X`, `START_Y`, `GENERATOR` (`spanning-tree`, `binary-tree`, `random-growth`, `sidewinder`), `SOLVER`, `BRAID`, `TRAPS`, `TRAP_COST`, `PORT`. `START_X/START_Y` должны быть внутри лабиринта: для маленькой карты задайте, например, `START_X=0 START_Y=0`. `make run` и `make bfs/dfs/dij` сохраняют повтор в `web/data/latest.json`; `SOLVER=all` и `make compare` только печатают таблицу, потому что у анимации один маршрут.
+
+## Визуализация
+
+```bash
+python main.py --width 40 --height 20 --generator random-growth --braid 0.3 \
+  --traps 0.2 --trap-cost 5 --solver bfs --seed 123 \
+  --export-json web/data/latest.json
 cd web
 python -m http.server 8000
+# http://localhost:8000
 ```
 
-3. Откройте в браузере: `http://localhost:8000`
+В JSON попадают события генерации и решения. У события `link` есть `weight` - вес прохода; у `trap` - клетка и её стоимость; петли из braiding тоже пишутся событиями `link`. Просмотрщик в серой гамме: стены и фон чёрные, проходы белые, исследованные клетки - оттенки серого от светло-серого (0) до тёмно-серого (максимум). Глубина нормируется по максимуму, он показан в легенде. Финальный путь - красная линия, ловушки - тёмные клетки с точкой. У `solve/explore` есть `distance`: у BFS - глубина в шагах, у Дейкстры - накопленная стоимость; просмотрщик красит исследование по этому значению. `--solver all` не экспортирует JSON: у анимации один маршрут.
 
-## Полезные команды
+## Тесты
 
 ```bash
-# Справка по аргументам
-python main.py --help
-
-# Генерация конкретного лабиринта
-python main.py --width 30 --height 20 --seed 42
-
-# Разные алгоритмы генерации
-python main.py --generator spanning-tree
-python main.py --generator binary-tree
-python main.py --generator random-growth
-
-# Сохранение результата
-python main.py --width 40 --height 20 --export-json my_maze.json
+python -m pytest               # если pytest установлен
+uv run --with pytest pytest    # или через uv
 ```
 
-## Частые вопросы
+## Структура
 
-### "Где взять документацию по базовым классам?"
-Смотрите код в:
-- `solvers/base.py` - интерфейс MazeSolver
-- `grid.py` - Cell, MazeGrid, MazeTree
-- `animation.py` - запись шагов
-
-### "Как понять, правильно ли работает мой алгоритм?"
-1. Проверьте, что путь существует (соединяет старт и цель)
-2. Сравните с BFS на простых лабиринтах
-3. Используйте визуализатор
-
-
-## Задачи для продвинутых
-
-После реализации базовых алгоритмов:
-
-1. **Добавьте A*** алгоритм
-2. **Реализуйте двунаправленный поиск**
-3. **Добавьте эвристики** для улучшения производительности
-4. **Создайте сравнительную таблицу** алгоритмов
+```text
+src/maze_py/
+|-- grid.py            # Cell, MazeGrid, MazeTree, braid, traps
+|-- animation.py       # AnimationRecorder
+|-- exporters.py       # запись JSON для просмотрщика
+|-- generators/        # spanning_tree, binary_tree, random_growth, sidewinder
+|-- renderers/         # ASCII (ловушки - `!`)
+`-- solvers/
+    |-- base.py        # MazeSolver: solve, _build_path, _path_cost
+    |-- breadth_first.py
+    |-- depth_first.py # заготовка DFS
+    |-- dijkstra.py    # заготовка Дейкстры
+    `-- results.py     # SolverStats, MazeSolution
+main.py                # CLI
+web/                   # canvas-просмотрщик
+tests/                 # генераторы, braiding, ловушки, BFS-анимация
+```

@@ -18,6 +18,7 @@ class AsciiRenderer:
         *,
         start_token: str = "S",
         target_token: str = "T",
+        trap_token: str = "!",
     ) -> str:
         width = tree.grid.width * 2 + 1
         height = tree.grid.height * 2 + 1
@@ -34,6 +35,10 @@ class AsciiRenderer:
 
         for cell in tree.grid:
             carve(cell)
+
+        for cell in tree.grid:
+            if cell.cost > 1.0:
+                canvas[cell.y * 2 + 1][cell.x * 2 + 1] = trap_token
 
         if solution and solution.path:
             self._mark_path(canvas, solution.path, token="*")

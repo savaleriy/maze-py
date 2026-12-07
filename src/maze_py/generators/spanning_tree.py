@@ -100,6 +100,7 @@ class SpanningTreeGenerator(MazeGenerator):
                         "link",
                         parent=list(cell.coords),
                         child=list(neighbor.coords),
+                        weight=cell.links[neighbor],
                     )
 
         # Шаг 9: Возвращаем результат - дерево лабиринта

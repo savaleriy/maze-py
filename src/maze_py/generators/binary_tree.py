@@ -91,6 +91,7 @@ class BinaryTreeGenerator(MazeGenerator):
                         "link",
                         parent=[cell.x, cell.y],
                         child=[neighbor.x, neighbor.y],
+                        weight=cell.links[neighbor],
                     )
 
         # Шаг 11: Возвращаем готовый лабиринт в виде дерева

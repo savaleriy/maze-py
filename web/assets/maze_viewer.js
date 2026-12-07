@@ -1,8 +1,13 @@
 const COLORS = {
-  wall: "#ffffff",
-  floor: "#000000",
-  frontier: "#ff00ff",
-  path: "#ff0000",
+  background: "#000000", // стены и непройденные клетки
+  corridor: "#ffffff",   // проход
+  frontier: "#b8b8b8",   // только что вырезанная клетка/проход
+  path: "#ff3b30",       // финальный путь
+  trap: "#333333",       // клетка-ловушка
+  start: "#ffffff",
+  startOutline: "#000000",
+  target: "#000000",
+  targetOutline: "#ffffff",
 };
 
 const FRONTIER_FRAMES = 6;
@@ -34,13 +39,14 @@ class MazeTimeline {
     this.timerType = "timeout";
     this.carvedCells = new Map();
     this.linkedEdges = new Map();
+    this.traps = new Map();
     this.exploredCells = new Map();
     this.exploredEdges = new Map();
     this.pathCells = new Map();
     this.pathEdges = new Map();
     this.solveStep = 0;
-    // ddistance-based coloring
-    this.distance = 0;
+    this.maxDepth = 0;
+    // distance-based coloring
     this.distanceMap = new Map(); // Map cell key -> distance
     this.frontier = [];
   }
@@ -97,6 +103,28 @@ class MazeTimeline {
     this.target = this.data.target ?? [0, 0];
     this.width = this.data.grid?.width ?? 0;
     this.height = this.data.grid?.height ?? 0;
+
+    this.maxDepth = this.events.reduce((max, event) => {
+      if (
+        event.phase === "solve" &&
+        event.event === "explore" &&
+        Number.isFinite(event.distance)
+      ) {
+        return Math.max(max, Number(event.distance));
+      }
+      return max;
+    }, 0);
+
+    const maxDepthEl = document.getElementById("maxDepth");
+    if (maxDepthEl) {
+      maxDepthEl.textContent =
+        this.maxDepth > 0
+          ? Number.isInteger(this.maxDepth)
+            ? String(this.maxDepth)
+            : this.maxDepth.toFixed(1)
+          : "-";
+    }
+
     this.solverIndex = this.events.findIndex((evt) => evt.phase === "solve");
     if (this.solverIndex === -1) {
       this.solverIndex = this.events.length;
@@ -104,7 +132,8 @@ class MazeTimeline {
     this._configureCanvas();
     this.resetState();
     this.setStatus(
-      `Loaded ${this.events.length} events for a ${this.width}×${this.height} maze.`
+      `Loaded ${this.events.length} events for a ${this.width}x${this.height} maze` +
+        (this.maxDepth > 0 ? ` (max distance ${this.maxDepth}).` : ".")
     );
   }
 
@@ -128,13 +157,13 @@ class MazeTimeline {
     this.pointer = 0;
     this.carvedCells = new Map();
     this.linkedEdges = new Map();
+    this.traps = new Map();
     this.exploredCells = new Map();
     this.exploredEdges = new Map();
     this.pathCells = new Map();
     this.pathEdges = new Map();
     this.solveStep = 0;
-  // Reset distance-based coloring
-    this.distance = 0;
+    // Reset distance-based coloring
     this.distanceMap.clear();
     this.frontier = [];
     this.draw();
@@ -151,7 +180,7 @@ class MazeTimeline {
     }
     this.playing = true;
     this._emitPlayback();
-    this.setStatus("Playing animation…");
+    this.setStatus("Playing animation...");
     this._loop();
   }
 
@@ -223,6 +252,8 @@ class MazeTimeline {
         this._activateCell(event.cell);
       } else if (event.event === "link") {
         this._linkCells(event.parent, event.child);
+      } else if (event.event === "trap") {
+        this._trapCell(event.cell, event.cost);
       }
     } else if (event.phase === "solve") {
       if (event.event === "explore") {
@@ -232,31 +263,28 @@ class MazeTimeline {
           this.distanceMap.set(startKey, 0);
           this.frontier = [this.start];
         }
-        this._exploreCellWithDistance(event.cell, event.parent);
+        this._exploreCellWithDistance(
+          event.cell,
+          event.parent,
+          Number.isFinite(event.distance) ? Number(event.distance) : null
+        );
       } else if (event.event === "path" && Array.isArray(event.cells)) {
         this._recordPath(event.cells);
       }
     }
   }
-  _exploreCellWithDistance(cell, parent) {
+  _exploreCellWithDistance(cell, parent, distanceOverride = null) {
     if (!Array.isArray(cell)) return;
     
     const cellKey = this._cellKey(cell);
     
-    // Calculate Manhattan distance from start
-    let distance = 0;
-    if (this.start) {
-      distance = Math.abs(cell[0] - this.start[0]) + Math.abs(cell[1] - this.start[1]);
-    }
+    // BFS sends depth in steps; Dijkstra sends accumulated cost.
+    // Older logs may have no distance at all - then every cell is one color.
+    const distance = Number.isFinite(distanceOverride) ? distanceOverride : 0;
     
     // Store the distance
     this.distanceMap.set(cellKey, distance);
-    
-    // Update the distance counter for color cycling
-    if (distance > this.distance) {
-      this.distance = distance;
-    }
-    
+
     const color = this._exploreColor(distance);
     
     // Store in explored cells
@@ -292,7 +320,7 @@ class MazeTimeline {
     const ctx = this.ctx;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = COLORS.floor;
+    ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.restore();
     ctx.save();
@@ -301,14 +329,20 @@ class MazeTimeline {
     this._drawBaseCells();
     this._drawExploration();
     this._drawPath();
-    this._drawMarker(this.start, "#00ffa3");
-    this._drawMarker(this.target, "#f87171");
+    this._drawTrapMarks();
+    this._drawMarker(this.start, COLORS.start, COLORS.startOutline);
+    this._drawMarker(this.target, COLORS.target, COLORS.targetOutline);
     ctx.restore();
   }
 
   _drawBaseCells() {
     for (const cell of this.carvedCells.values()) {
-      const color = cell.highlight > 0 ? COLORS.frontier : COLORS.wall;
+      const trap = this.traps.get(this._cellKey(cell.coords));
+      const color = trap
+        ? COLORS.trap
+        : cell.highlight > 0
+          ? COLORS.frontier
+          : COLORS.corridor;
       this._fillCell(cell.coords, color);
       if (cell.highlight > 0) {
         cell.highlight -= 1;
@@ -318,7 +352,7 @@ class MazeTimeline {
 
   _drawBaseEdges() {
     for (const edge of this.linkedEdges.values()) {
-      const color = edge.highlight > 0 ? COLORS.frontier : COLORS.wall;
+      const color = edge.highlight > 0 ? COLORS.frontier : COLORS.corridor;
       this._drawEdge(edge.from, edge.to, color);
       if (edge.highlight > 0) {
         edge.highlight -= 1;
@@ -327,9 +361,21 @@ class MazeTimeline {
   }
 
   _drawExploration() {
-    for (const edge of this.exploredEdges.values()) {
-      this._drawEdge(edge.from, edge.to, edge.color);
+    // Красим все проходы, у которых обе клетки уже исследованы. Иначе
+    // лишние рёбра после braiding остаются белыми линиями на сером фоне.
+    for (const edge of this.linkedEdges.values()) {
+      const fromKey = this._cellKey(edge.from);
+      const toKey = this._cellKey(edge.to);
+      const from = this.exploredCells.get(fromKey);
+      const to = this.exploredCells.get(toKey);
+      if (!from || !to) continue;
+
+      const fromDistance = this.distanceMap.get(fromKey) ?? 0;
+      const toDistance = this.distanceMap.get(toKey) ?? 0;
+      const color = fromDistance >= toDistance ? from.color : to.color;
+      this._drawEdge(edge.from, edge.to, color);
     }
+
     for (const cell of this.exploredCells.values()) {
       this._fillCell(cell.coords, cell.color);
     }
@@ -341,6 +387,21 @@ class MazeTimeline {
     }
     for (const cell of this.pathCells.values()) {
       this._fillCell(cell.coords, COLORS.path);
+    }
+  }
+
+  _drawTrapMarks() {
+    const ctx = this.ctx;
+    const radius = Math.max(1.2, this.cellSize * 0.18);
+    for (const trap of this.traps.values()) {
+      const [cx, cy] = this._cellCenter(trap.coords);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
   }
 
@@ -372,13 +433,13 @@ class MazeTimeline {
     }
   }
 
-  _drawMarker(coords, color) {
+  _drawMarker(coords, fill, outline = "#000000") {
     if (!coords) return;
     const [cx, cy] = this._cellCenter(coords);
     const radius = Math.max(3, this.cellSize / 2.5);
     this.ctx.beginPath();
-    this.ctx.fillStyle = color;
-    this.ctx.strokeStyle = "#050608";
+    this.ctx.fillStyle = fill;
+    this.ctx.strokeStyle = outline;
     this.ctx.lineWidth = 1;
     this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     this.ctx.fill();
@@ -455,6 +516,15 @@ class MazeTimeline {
     }
   }
 
+  _trapCell(coords, cost) {
+    if (!Array.isArray(coords)) return;
+    this.traps.set(this._cellKey(coords), {
+      coords: this._clone(coords),
+      cost: Number.isFinite(cost) ? Number(cost) : 1,
+    });
+    this._ensureCell(coords);
+  }
+
   _ensureCell(coords) {
     const key = this._cellKey(coords);
     const entry = this.carvedCells.get(key);
@@ -469,16 +539,14 @@ class MazeTimeline {
   }
 
   _exploreColor(distance) {
-    // Hue encodes Manhattan distance (cycling through 360 degrees)
-    // You can adjust the multiplier to control color change speed
-    const hue = (distance * 10) % 360;
-    
-    // Fixed saturation and lightness for similar appearance to the example
-    // You can adjust these values as needed
-    const saturation = 1;      // 0-1
-    const lightness = 0.5;     // 0-1
-    
-    return `hsl(${hue}, ${saturation * 100}%, ${lightness * 100}%)`;
+    // Grayscale ramp: 0 - светло-серый, maxDepth - тёмно-серый.
+    // maxDepth - это глубина BFS в шагах или стоимость Дейкстры.
+    if (this.maxDepth <= 0) {
+      return "#bdbdbd";
+    }
+    const t = Math.min(1, Math.max(0, distance / this.maxDepth));
+    const lightness = 75 - 55 * t;
+    return `hsl(0, 0%, ${lightness.toFixed(1)}%)`;
   }
 
   _cellKey(coords) {
@@ -512,7 +580,7 @@ class MazeTimeline {
     
     this._stopPlayback();
     this.resetState();
-    this.setStatus("🔄 Preparing GIF export...");
+    this.setStatus("Preparing GIF export...");
     
     // Use a promise to handle async export
     return new Promise((resolve) => {
@@ -538,7 +606,7 @@ class MazeTimeline {
             delay: Math.max(this.delay, 50) 
           });
           frameCount++;
-          this.setStatus(`📸 Frame ${frameCount}/${totalFrames}`);
+          this.setStatus(`Frame ${frameCount}/${totalFrames}`);
           
           // Add event frames
           for (let i = 0; i < this.events.length; i++) {
@@ -552,12 +620,12 @@ class MazeTimeline {
             
             // Update status every 10 frames
             if (frameCount % 10 === 0) {
-              this.setStatus(`📸 Frame ${frameCount}/${totalFrames}`);
+              this.setStatus(`Frame ${frameCount}/${totalFrames}`);
             }
           }
           
           // Start rendering
-          this.setStatus("⚙️ Encoding GIF...");
+          this.setStatus("Encoding GIF...");
           gif.render();
         };
         
@@ -576,7 +644,7 @@ class MazeTimeline {
           // Cleanup
           setTimeout(() => {
             URL.revokeObjectURL(url);
-            this.setStatus(`✅ GIF exported: ${filename} (${(blob.size / 1024).toFixed(1)} KB)`);
+            this.setStatus(`GIF exported: ${filename} (${(blob.size / 1024).toFixed(1)} KB)`);
             resolve();
           }, 100);
         });
@@ -585,7 +653,7 @@ class MazeTimeline {
         addFrames();
         
       } catch (error) {
-        this.setStatus(`❌ Error: ${error.message}`);
+        this.setStatus(`Error: ${error.message}`);
         console.error("GIF export failed:", error);
         resolve();
       }

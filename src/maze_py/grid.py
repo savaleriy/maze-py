@@ -5,6 +5,7 @@
 
 from __future__ import annotations  # Для отложенных аннотаций типов
 
+import random
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator, List, Sequence, Tuple
 
@@ -23,6 +24,7 @@ class Cell:
     
     Атрибуты:
         x, y: Координаты клетки в сетке
+        cost: Множитель стоимости входа в клетку (ловушка/террейн)
         links: Словарь связанных соседей и весов связей
         parent: Родительская клетка в дереве обхода
         children: Дочерние клетки в дереве обхода
@@ -31,7 +33,8 @@ class Cell:
 
     x: int
     y: int
-    links: dict["Cell", int] = field(default_factory=dict)  # Граф связей
+    cost: float = 1.0  # Множитель стоимости входа (1.0 - обычная клетка)
+    links: dict["Cell", float] = field(default_factory=dict)  # Граф связей: сосед -> вес
     parent: "Cell | None" = None  # Для построения деревьев
     children: List["Cell"] = field(default_factory=list)  # Для иерархии
     _depth_cache: int | None = field(default=None, init=False, repr=False)  # Оптимизация
@@ -59,13 +62,13 @@ class Cell:
         
         return self._depth_cache
 
-    def link(self, other: "Cell", weight: int = 1) -> None:
+    def link(self, other: "Cell", weight: float = 1.0) -> None:
         """
         Создает двустороннюю связь между текущей клеткой и соседом.
-        
+
         Args:
             other: Клетка для связи
-            weight: Вес связи (может использоваться для взвешенных графов)
+            weight: Стоимость прохода (1.0 - обычный, больше - трудный, меньше - лёгкий)
         """
         self.links[other] = weight
         other.links[self] = weight
@@ -173,14 +176,82 @@ class MazeGrid:
         for x, y in self.neighbor_coords(cell):
             yield self.cell(x, y)
 
-    def link(self, a: Cell, b: Cell, weight: int = 1) -> None:
+    def link(self, a: Cell, b: Cell, weight: float = 1.0) -> None:
         """Создает связь между двумя клетками (прокладывает проход)."""
         a.link(b, weight)
 
+    def dead_ends(self) -> List[Cell]:
+        """Клетки с единственным проходом (тупики)."""
+        return [cell for cell in self if len(cell.links) == 1]
+
+    def braid(
+        self,
+        rng: random.Random,
+        probability: float = 0.25,
+        *,
+        weight: float = 1.0,
+    ) -> List[Tuple[Cell, Cell]]:
+        """Открыть часть тупиков, добавив петли (braiding).
+
+        Для каждого тупика с вероятностью ``probability`` выбирается случайный
+        сосед без прохода, и стена между ними убирается. Лабиринт перестаёт
+        быть деревом: появляются циклы, и у BFS с Дейкстрой появляется выбор
+        между маршрутами.
+
+        Возвращает список новых проходов (для записи анимации).
+        """
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("probability must be between 0 and 1")
+
+        added: List[Tuple[Cell, Cell]] = []
+        for cell in self.dead_ends():
+            if rng.random() >= probability:
+                continue
+            candidates = [n for n in self.neighbors(cell) if n not in cell.links]
+            if not candidates:
+                continue
+            neighbor = rng.choice(candidates)
+            self.link(cell, neighbor, weight)
+            added.append((cell, neighbor))
+        return added
+
+    def move_cost(self, a: Cell, b: Cell) -> float:
+        """Стоимость перехода ``a -> b``: вес прохода x стоимость клетки ``b``."""
+        return a.links[b] * b.cost
+
+    def place_traps(
+        self,
+        rng: random.Random,
+        probability: float = 0.15,
+        cost: float = 5.0,
+        *,
+        exclude: Iterable[Cell] = (),
+    ) -> List[Cell]:
+        """Расставить ловушки: клетки с повышенной стоимостью входа.
+
+        Каждая клетка, кроме ``exclude`` (обычно старт и цель), с вероятностью
+        ``probability`` получает ``cost``. Ловушки проходимы, но Дейкстра будет
+        обходить их, если есть альтернативный маршрут.
+        """
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("probability must be between 0 and 1")
+        if cost <= 0:
+            raise ValueError("cost must be positive")
+
+        excluded = set(exclude)
+        traps: List[Cell] = []
+        for cell in self:
+            if cell in excluded or rng.random() >= probability:
+                continue
+            cell.cost = cost
+            traps.append(cell)
+        return traps
+
     def reset(self) -> None:
-        """Сбрасывает все связи в лабиринте."""
+        """Сбрасывает все связи и стоимость клеток."""
         for cell in self:
             cell.reset_links()
+            cell.cost = 1.0
 
 
 @dataclass(slots=True)

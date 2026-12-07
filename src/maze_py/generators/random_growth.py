@@ -10,13 +10,25 @@ from ..grid import Cell, MazeGrid, MazeTree
 from .base import MazeGenerator
 
 
+# Веса проходов: 1.0 - обычный, 0.5 - лёгкий, 2.0 и 3.0 - трудный.
+# Разные веса делают лабиринт пригодным для алгоритма Дейкстры.
+PASSAGE_WEIGHTS = (0.5, 1.0, 1.0, 1.0, 2.0, 3.0)
+
+
 class RandomGrowthGenerator(MazeGenerator):
-    """Реализует вариант алгоритма 'растущего дерева' со случайным выбором ячейки."""
+    """Реализует вариант алгоритма 'растущего дерева' со случайным выбором ячейки.
+
+    Каждый проход получает случайный вес из ``PASSAGE_WEIGHTS``, поэтому путь
+    Дейкстры может отличаться от простого числа шагов (BFS).
+    """
 
     def __init__(self, *, seed: int | None = None):
         # Инициализация генератора случайных чисел
         # Параметр seed позволяет сделать результат воспроизводимым
         self._random = random.Random(seed)
+        # Веса берём из отдельного генератора: структура лабиринта при том же
+        # seed остаётся прежней, а веса воспроизводимы независимо от неё.
+        self._weight_random = random.Random(None if seed is None else seed + 1)
 
     def generate(
         self,
@@ -90,8 +102,9 @@ class RandomGrowthGenerator(MazeGenerator):
             visited.add(neighbor.coords)
 
             # Шаг 10b: Убираем стену между текущей ячейкой и выбранным соседом
-            # Это создает проход в лабиринте
-            grid.link(cell, neighbor)
+            # Это создает проход в лабиринте. Вес - стоимость прохода.
+            weight = self._weight_random.choice(PASSAGE_WEIGHTS)
+            grid.link(cell, neighbor, weight=weight)
 
             # Шаг 10c: Устанавливаем родительскую связь
             # Текущая ячейка становится родителем соседа в дереве лабиринта
@@ -111,6 +124,7 @@ class RandomGrowthGenerator(MazeGenerator):
                     "link",
                     parent=list(cell.coords),
                     child=list(neighbor.coords),
+                    weight=weight,
                 )
 
         # Шаг 11: Возвращаем готовый лабиринт в виде дерева

@@ -30,6 +30,7 @@ class MazeSolver(ABC):
             algorithm=self.name,
             nodes_expanded=len(explored),
             path_length=len(path) - 1 if path else 0,
+            path_cost=self._path_cost(path),
             runtime_ms=runtime_ms,
         )
         return MazeSolution(
@@ -62,4 +63,12 @@ class MazeSolver(ABC):
             path.append(cursor)
             cursor = parents[cursor]
         return list(reversed(path))
+
+    @staticmethod
+    def _path_cost(path: List[Cell]) -> float:
+        """Стоимость пути: вес прохода x стоимость клетки, в которую входим."""
+        return sum(
+            path[index].links[path[index + 1]] * path[index + 1].cost
+            for index in range(len(path) - 1)
+        )
 

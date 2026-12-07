@@ -5,14 +5,15 @@ from .grid import MazeGrid
 from .generators import (
     BinaryTreeGenerator,
     RandomGrowthGenerator,
+    SidewinderGenerator,
     SpanningTreeGenerator,
 )
 
 from .renderers.ascii import AsciiRenderer
 from .solvers import (
     BreadthFirstSolver,
-    # DepthFirstSolver,
-    # DijkstraSolver,
+    DepthFirstSolver,
+    DijkstraSolver,
     MazeSolution,
     SolverStats,
 )
@@ -23,9 +24,10 @@ __all__ = [
     "SpanningTreeGenerator",
     "BinaryTreeGenerator",
     "RandomGrowthGenerator",
+    "SidewinderGenerator",
     "BreadthFirstSolver",
-    # "DepthFirstSolver",
-    # "DijkstraSolver",
+    "DepthFirstSolver",
+    "DijkstraSolver",
     "MazeSolution",
     "SolverStats",
     "AsciiRenderer",

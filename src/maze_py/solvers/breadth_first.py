@@ -52,9 +52,12 @@ class BreadthFirstSolver(MazeSolver):
         # Начинаем с корневой клетки (входа в лабиринт)
         queue: Deque[Cell] = deque([tree.root])
         
-        # Словарь для хранения родительских связей: клетка → её родитель
+        # Словарь для хранения родительских связей: клетка -> её родитель
         # Это позволяет восстановить путь от цели к старту
         parents: Dict[Cell, Cell | None] = {tree.root: None}
+
+        # Глубина клетки в шагах от старта - для раскраски анимации.
+        depth: Dict[Cell, int] = {tree.root: 0}
         
         # Список для отслеживания порядка исследования клеток (для визуализации)
         explored: List[Cell] = []
@@ -76,6 +79,7 @@ class BreadthFirstSolver(MazeSolver):
                     "explore",
                     cell=list(cell.coords),
                     parent=list(parents[cell].coords) if parents[cell] else None,
+                    distance=depth[cell],
                 )
             
             # 3. ПРОВЕРКА ЦЕЛИ
@@ -92,8 +96,9 @@ class BreadthFirstSolver(MazeSolver):
                 if neighbor in parents:
                     continue
                 
-                # Запоминаем родителя для соседа (текущую клетку)
+                # Запоминаем родителя и глубину для соседа (текущую клетку)
                 parents[neighbor] = cell
+                depth[neighbor] = depth[cell] + 1
                 
                 # Добавляем соседа в конец очереди для дальнейшего исследования
                 queue.append(neighbor)
