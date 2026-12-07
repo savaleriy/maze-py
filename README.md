@@ -140,8 +140,6 @@ DFS не гарантирует кратчайший путь и не учиты
 
 ## Makefile
 
-`uv` не нужен: Makefile берёт Python из `.venv` (`.venv/Scripts/python.exe` на Windows или `.venv/bin/python` на Linux/WSL), а если venv нет - системный `python` (Windows) или `python3` (Linux/WSL). Переопределить: `make run PYTHON=...`. GNU Make в Windows не входит в систему: `winget install -e --id ezwinports.make`.
-
 ```bash
 make help                  # все цели и текущие значения переменных
 make build                 # синтаксис и импорты (compileall), без uv
