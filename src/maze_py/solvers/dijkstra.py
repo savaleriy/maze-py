@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import heapq
+from itertools import count
 from typing import List, Tuple
 
 from ..animation import AnimationRecorder
@@ -42,7 +44,44 @@ class DijkstraSolver(MazeSolver):
         *,
         recorder: AnimationRecorder | None = None,
     ) -> Tuple[List[Cell], List[Cell]]:
-        raise NotImplementedError(
-            "DijkstraSolver._traverse ещё не реализован: "
-            "напишите алгоритм в src/maze_py/solvers/dijkstra.py"
-        )
+        target_cell = tree.grid.cell(*target)
+        order = count()
+        queue = [(0.0, next(order), tree.root)]
+        distances = {tree.root: 0.0}
+        parents = {tree.root: None}
+        explored = []
+
+        while queue:
+            cost, _, cell = heapq.heappop(queue)
+            if cost > distances[cell]:
+                continue
+
+            explored.append(cell)
+            if recorder:
+                recorder.record(
+                    "solve",
+                    "explore",
+                    cell=list(cell.coords),
+                    parent=list(parents[cell].coords) if parents[cell] else None,
+                    distance=cost,
+                )
+
+            if cell == target_cell:
+                break
+
+            for neighbor in cell.links:
+                new_cost = cost + tree.grid.move_cost(cell, neighbor)
+                if neighbor not in distances or new_cost < distances[neighbor]:
+                    distances[neighbor] = new_cost
+                    parents[neighbor] = cell
+                    heapq.heappush(queue, (new_cost, next(order), neighbor))
+
+        path = self._build_path(parents, target_cell)
+        if path and recorder:
+            recorder.record(
+                "solve",
+                "path",
+                cells=[list(step.coords) for step in path],
+            )
+
+        return path, explored
