@@ -42,7 +42,54 @@ class DijkstraSolver(MazeSolver):
         *,
         recorder: AnimationRecorder | None = None,
     ) -> Tuple[List[Cell], List[Cell]]:
-        raise NotImplementedError(
-            "DijkstraSolver._traverse ещё не реализован: "
-            "напишите алгоритм в src/maze_py/solvers/dijkstra.py"
-        )
+
+        target_cell = tree.grid.cell(*target)
+
+        distances = {tree.root: 0}
+        parent = {tree.root: None}
+        unvisited = [tree.root]
+        visited = []
+
+        while unvisited:
+            cell = min(unvisited, key=lambda current: distances[current])
+            unvisited.remove(cell)
+
+            visited.append(cell)
+
+            if recorder:
+                if parent[cell] is None:
+                    prev = None
+                else:
+                    prev = list(parent[cell].coords)
+
+                recorder.record(
+                    "solve",
+                    "explore",
+                    cell=list(cell.coords),
+                    parent=prev,
+                    distance=distances[cell],
+                )
+
+            if cell == target_cell:
+                break
+
+            for next_cell in cell.links:
+                new_distance = distances[cell] + tree.grid.move_cost(cell, next_cell)
+
+                if next_cell not in distances or new_distance < distances[next_cell]:
+                    distances[next_cell] = new_distance
+                    parent[next_cell] = cell
+
+                    if next_cell not in unvisited:
+                        unvisited.append(next_cell)
+
+        path = self._build_path(parent, target_cell)
+
+        if path and recorder:
+            recorder.record(
+                "solve",
+                "path",
+                cells=[list(cell.coords) for cell in path],
+            )
+
+        return path, visited
