@@ -32,7 +32,48 @@ class DepthFirstSolver(MazeSolver):
         *,
         recorder: AnimationRecorder | None = None,
     ) -> Tuple[List[Cell], List[Cell]]:
-        raise NotImplementedError(
-            "DepthFirstSolver._traverse ещё не реализован: "
-            "напишите алгоритм в src/maze_py/solvers/depth_first.py"
-        )
+
+        target_cell = tree.grid.cell(*target)
+
+        stack = [tree.root]
+        parent = {tree.root: None}
+        steps = {tree.root: 0}
+        visited = []
+
+        while stack:
+            cell = stack.pop()
+            visited.append(cell)
+
+            if recorder:
+                if parent[cell] is None:
+                    prev = None
+                else:
+                    prev = list(parent[cell].coords)
+
+                recorder.record(
+                    "solve",
+                    "explore",
+                    cell=list(cell.coords),
+                    parent=prev,
+                    distance=steps[cell],
+                )
+
+            if cell == target_cell:
+                break
+
+            for next_cell in cell.links:
+                if next_cell not in parent:
+                    parent[next_cell] = cell
+                    steps[next_cell] = steps[cell] + 1
+                    stack.append(next_cell)
+
+        path = self._build_path(parent, target_cell)
+
+        if path and recorder:
+            recorder.record(
+                "solve",
+                "path",
+                cells=[list(cell.coords) for cell in path],
+            )
+
+        return path, visited
