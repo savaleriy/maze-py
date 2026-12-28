@@ -1,28 +1,11 @@
-"""Заготовка поиска в глубину (DFS).
-
-Реализуйте обход по стеку; готовый BFS лежит в ``breadth_first.py``.
-"""
-
 from __future__ import annotations
-
 from typing import List, Tuple
-
 from ..animation import AnimationRecorder
 from ..grid import Cell, MazeTree
 from .base import MazeSolver
 
 
 class DepthFirstSolver(MazeSolver):
-    """Найдите любой путь от ``tree.root`` до цели.
-
-    DFS не гарантирует кратчайший путь: он идёт вглубь, пока может, и
-    возвращается назад из тупиков. Это нормально - в лабиринте с ловушками
-    DFS как раз показывает "любой путь", а BFS и Дейкстра - "дешёвый".
-    * записывайте шаги через ``recorder.record('solve', 'explore', cell=...,
-      parent=...)``; при желании добавьте ``distance=depth`` (число шагов
-      от старта), чтобы визуализатор раскрасил клетки по глубине.
-    """
-
     name = "dfs"
 
     def _traverse(
@@ -32,7 +15,34 @@ class DepthFirstSolver(MazeSolver):
         *,
         recorder: AnimationRecorder | None = None,
     ) -> Tuple[List[Cell], List[Cell]]:
-        raise NotImplementedError(
-            "DepthFirstSolver._traverse ещё не реализован: "
-            "напишите алгоритм в src/maze_py/solvers/depth_first.py"
-        )
+        target_cell = tree.grid.cell(*target)
+        stack = [(tree.root, None)]         
+        parents: dict[Cell, Cell | None] = {}
+        depth: dict[Cell, int] = {}
+        explored: List[Cell] = []
+
+        while stack:
+            cell, parent = stack.pop()       
+
+            if cell in parents:
+                continue                 
+
+            parents[cell] = parent
+            depth[cell] = 0 if parent is None else depth[parent] + 1
+            explored.append(cell)
+
+            if recorder:
+                recorder.record(
+                    "solve", "explore",
+                    cell=cell, parent=parent, distance=depth[cell]
+                )
+
+            if cell is target_cell:
+                break
+
+            for neighbor in cell.links:
+                if neighbor not in parents:
+                    stack.append((neighbor, cell))
+
+        path = self._build_path(parents, target_cell)
+        return path, explored
